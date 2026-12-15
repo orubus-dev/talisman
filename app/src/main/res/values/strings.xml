@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Talisman</string>
+    <string name="a11y_label">Talisman Watcher</string>
+    <string name="a11y_desc">Lets Talisman instantly detect when a protected app opens. Talisman keeps working even if this service is disabled.</string>
+    <string name="engine_channel">Talisman engine</string>
+    <string name="engine_notif_title">Talisman is guarding your apps</string>
+    <string name="engine_notif_text">Self-healing app lock active. Tap to open settings.</string>
+</resources>
