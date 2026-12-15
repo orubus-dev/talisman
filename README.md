@@ -1,6 +1,6 @@
 # Talisman
 
-**The self-healing app lock for Android.** Liquid-glass lock screen, PIN / pattern / password / biometric unlock, silent intruder selfies - and an architecture built around one question: *what do we do when the OS quietly kills our detection?*
+**The self-healing app lock for Android.** Package: `app.orubus.talisman`. Chinese-talisman (符箓) branding, liquid-glass passcode screen with **live blur + refraction** (Rust + Kotlin), PIN / pattern / password / biometrics, silent intruder selfies, device-admin anti-uninstall, Shizuku-powered system permissions via wireless debugging - and an architecture built around one question: *what do we do when the OS quietly kills our detection?*
 
 ## Why Talisman exists
 
@@ -22,21 +22,28 @@ Talisman is built so that **no single component is load-bearing**:
 
 ## Features
 
-- PIN (up to 6 digits, optional **shuffling pad**), pattern (min 4 dots), alphanumeric password
-- **PBKDF2-SHA256** (210k iterations, per-secret salt) inside **Keystore-backed EncryptedSharedPreferences** - plaintext never touches disk
-- **BiometricPrompt Class 3**: fingerprint + face on supporting devices, with credential fallback
-- **Intruder selfie**: silent front-camera capture after N failures (configurable), encrypted with a Keystore AES-GCM key, decrypted only in memory
-- **Liquid glass UI**: floating blurred orbs, frosted panels, Compose Material 3; `Modifier.blur` on API 31+, graceful fallback below
-- Re-lock delay, screenshot-blocked lock screen (`FLAG_SECURE`), back button never reveals the guarded app
-- **Keep-alive doctor**: battery exemption, usage access, overlay, notifications + OEM autostart deep-links (Xiaomi, Huawei, OPPO, vivo, Samsung)
+- **Live blurred lock screen**: when a guarded app opens, the display is captured continuously (accessibility `takeScreenshot`, API 30+) and streamed through the native glass engine - content behind keeps moving, permanently blurred. Static glass backdrop on older devices.
+- **Native glass engine**: Rust (`native/`) compiled via cargo-ndk to `libtalisman_native.so` (arm64-v8a, armeabi-v7a, x86_64) - three-pass gaussian-equivalent blur + radial refraction over JNI; pure-Kotlin fallback when the `.so` is absent.
+- Passcode rules: **PIN 4-12 digits** (optional **shuffling pad**), **pattern: any route with 2+ dots**, **password: any word**.
+- **PBKDF2-SHA256** (210k iterations, per-secret salt) inside **Keystore-backed EncryptedSharedPreferences** - plaintext never touches disk.
+- **BiometricPrompt Class 3**: fingerprint + face, credential fallback; circular glass keys with letter hints per the passcode design.
+- **Intruder selfie**: from the 2nd failed attempt onward, every failure silently captures the front camera; shots are AES-GCM encrypted with a Keystore key, decrypted only in memory.
+- **Back/Cancel exits**: pressing back on the lock screen sends you home; the guarded app never stays unlocked behind you.
+- **Device admin anchor**: while armed, Talisman cannot be uninstalled silently.
+- **Shizuku bridge (wireless debugging)**: one tap grants `WRITE_SECURE_SETTINGS`, usage stats and overlay appops through a shell user service - system-level permissions without root.
+- Re-lock delay, screenshot-blocked lock screen (`FLAG_SECURE`), **Keep-alive doctor** with OEM autostart deep-links (Xiaomi, Huawei, OPPO, vivo, Samsung).
+- **CI**: GitHub Actions builds debug + release APKs on every push and signs release with repo secrets.
 
 ## Build
 
 1. Open the repo root in **Android Studio** (Hedgehog/Koala or newer), JDK 17
-2. Let Gradle sync (AGP 8.7.3, Kotlin 2.0.21, compileSdk 35, minSdk 26)
-3. Run the `app` configuration on a device
+2. Native engine: install Rust + `cargo install cargo-ndk` + NDK (Gradle runs cargo-ndk automatically during `preBuild`; skip Rust and it falls back to Kotlin blur)
+3. Let Gradle sync (AGP 8.7.3, Kotlin 2.0.21, compileSdk 35, minSdk 26)
+4. Run the `app` configuration on a device
 
-Grant these when prompted: usage access, battery exemption, (optional) accessibility, camera (for intruder selfies).
+CI path: push to `main` -> Actions builds `talisman-debug` + `talisman-release` artifacts (release is signed via the repo's `ANDROID_KEYSTORE_*` secrets).
+
+Grant these when prompted: usage access, battery exemption, (optional) accessibility, camera (for intruder selfies). For system-level hardening: install Shizuku, start it via wireless debugging, tap *Connect* + *Grant* in settings.
 
 ## Honest limitations
 
@@ -46,6 +53,6 @@ Grant these when prompted: usage access, battery exemption, (optional) accessibi
 
 ## Status
 
-v0.1.0 - first working skeleton. Roadmap: fake-crash disguise, per-app custom secrets, dial-code stealth launch, delay-lock on instant re-entry, Room-backed intruder history, Watchdog over ADB pairing for power users.
+v0.2.0 - production-shaped. Roadmap: fake-crash disguise, per-app custom secrets, dial-code stealth launch, delay-lock on instant re-entry, Room-backed intruder history.
 
 *Built as a personal/educational project. Use it to protect your own devices.*
