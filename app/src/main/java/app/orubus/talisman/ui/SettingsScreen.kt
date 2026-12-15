@@ -1,6 +1,14 @@
 package app.orubus.talisman.ui
 
+import android.content.Context
+import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,68 +16,126 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.HealthAndSafety
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import android.app.admin.DevicePolicyManager
-import android.content.ComponentName
-import android.content.Context
-import android.content.pm.PackageManager
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import app.orubus.talisman.admin.TalismanDeviceAdmin
 import app.orubus.talisman.auth.SecretStore
-import app.orubus.talisman.data.LockedAppsStore
+import app.orubus.talisman.data.CrashLog
 import app.orubus.talisman.data.LockSettings
+import app.orubus.talisman.data.LockedAppsStore
 import app.orubus.talisman.lock.AppLockController
-import app.orubus.talisman.lock.LockEngineService
 import app.orubus.talisman.system.SystemPerms
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
-/** Main dashboard: engine status, protected apps, unlock method, extras. */
-@Composable
-fun SettingsScreen(onOpenDoctor: () -> Unit, onSecretChanged: () -> Unit) {
-    val context = LocalContext.current
-    var settings by remember { mutableStateOf(LockSettings()) }
-    var apps by remember { mutableStateOf(emptySet<String>()) }
-    var showPicker by remember { mutableStateOf(false) }
-    var showGallery by remember { mutableStateOf(false) }
-    var engineOn by remember { mutableStateOf(AppLockController.engineAlive.value) }
-    var shizukuOk by remember { mutableStateOf(SystemPerms.hasPermission()) }
-    var shizukuLog by remember { mutableStateOf(listOf<String>()) }
-    var adminActive by remember { mutableStateOf(false) }
+private const val REPO_URL = "https://github.com/orubus-dev/talisman"
+private const val WEBSITE_URL = "https://talisman.pages.dev"
+private const val WEBSITE_FALLBACK_URL = "https://talismanapp.pages.dev"
 
-    val dpm = remember { context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager }
+private fun openUrl(context: Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (_: Exception) { }
+}
+
+fun openWebsite(context: Context) {
+    openUrl(context, WEBSITE_URL)
+}
+
+fun openGithub(context: Context) {
+    openUrl(context, REPO_URL)
+}
+
+/** Settings: appearance, protection controls, anchors, secret, links. Plain rows. */
+@Composable
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onOpenDoctor: () -> Unit,
+    onOpenGallery: () -> Unit,
+    onOpenEditor: () -> Unit,
+    onOpenCrashes: () -> Unit,
+    onSecretChanged: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val accent = LocalAccent.current
+
+    var settings by remember { mutableStateOf(LockSettings()) }
+    var engineOn by remember { mutableStateOf(AppLockController.engineAlive.value) }
+    var adminActive by remember { mutableStateOf(false) }
+    var sysOk by remember { mutableStateOf(SystemPerms.hasPermission()) }
+    var shizukuLog by remember { mutableStateOf(listOf<String>()) }
+    var updateState by remember { mutableStateOf("checking") }
+    var crashCount by remember { mutableStateOf(CrashLog.count(context)) }
+    var lookStyle by remember { mutableStateOf("frost") }
+
+    val dpm = remember { context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? android.app.admin.DevicePolicyManager }
     val adminComp = remember { ComponentName(context, TalismanDeviceAdmin::class.java) }
 
-    DisposableEffect(Unit) {
+    fun refresh() {
         adminActive = dpm?.isAdminActive(adminComp) == true
-        shizukuOk = SystemPerms.hasPermission()
+        sysOk = SystemPerms.hasPermission()
+        engineOn = AppLockController.engineAlive.value
+        crashCount = CrashLog.count(context)
+        scope.launch { lookStyle = LockedAppsStore.lookFlow(context).first().style }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val obs = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refresh()
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
+
+    DisposableEffect(Unit) {
         val listener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
-            if (requestCode == 9001) shizukuOk = grantResult == PackageManager.PERMISSION_GRANTED
+            if (requestCode == 9001) sysOk = grantResult == android.content.pm.PackageManager.PERMISSION_GRANTED
         }
         Shizuku.addRequestPermissionResultListener(listener)
         onDispose { Shizuku.removeRequestPermissionResultListener(listener) }
@@ -77,283 +143,325 @@ fun SettingsScreen(onOpenDoctor: () -> Unit, onSecretChanged: () -> Unit) {
 
     LaunchedEffect(Unit) {
         settings = LockedAppsStore.settingsFlow(context).first()
-        apps = LockedAppsStore.lockedAppsFlow(context).first()
-        engineOn = AppLockController.engineAlive.value
+        refresh()
     }
 
-    if (showPicker) {
-        AppPickerScreen(
-            selected = apps,
-            onBack = { showPicker = false },
-            onSave = {
-                apps = it
-                showPicker = false
-            }
-        )
-        return
-    }
-    if (showGallery) {
-        IntruderGallery(onBack = { showGallery = false })
-        return
+    // update check against GitHub releases: /releases/latest redirects to /releases/tag/<tag>
+    LaunchedEffect(Unit) {
+        val current = try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        } catch (_: Exception) { null }
+        val finalUrl = withContext(Dispatchers.IO) {
+            runCatching {
+                val conn = (java.net.URL("$REPO_URL/releases/latest").openConnection()
+                        as java.net.HttpURLConnection)
+                conn.connectTimeout = 8000
+                conn.readTimeout = 8000
+                conn.requestMethod = "GET"
+                conn.responseCode
+                val u = conn.url.toString()
+                conn.disconnect()
+                u
+            }.getOrNull()
+        }
+        val tag = finalUrl?.let {
+            Regex("releases/tag/(v[^/?#]+)").find(it)?.groupValues?.get(1)
+        }
+        updateState = when {
+            tag == null || current == null -> "unknown"
+            tag.removePrefix("v") == current -> "latest"
+            else -> "available"
+        }
     }
 
     Column(
         Modifier
             .fillMaxSize()
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp)
+            .padding(horizontal = 20.dp)
     ) {
-        Text("Talisman", style = MaterialTheme.typography.headlineMedium,
-            color = TalismanColors.TextPrimary)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            if (engineOn) "Protection is alive" else "Protection is sleeping - tap 'Arm protection'",
-            color = if (engineOn) TalismanColors.ArcaneSoft else TalismanColors.Danger,
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GlassIconButton(icon = Icons.AutoMirrored.Filled.ArrowBack, desc = "Back", onClick = onBack)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                "Settings",
+                color = TalismanColors.TextPrimary,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        Spacer(Modifier.height(16.dp))
 
-        GlassPanel {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Guarded apps", style = MaterialTheme.typography.titleMedium,
-                            color = TalismanColors.TextPrimary)
-                        Text("${apps.size} app(s) protected", style = MaterialTheme.typography.bodySmall,
-                            color = TalismanColors.TextSecondary)
+        // ---- Protection ----
+        SectionTitle("PROTECTION")
+        Spacer(Modifier.height(6.dp))
+        GlassPanel(corner = 24.dp) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                GlassRow(
+                    icon = Icons.Outlined.Fingerprint,
+                    title = "Face / fingerprint",
+                    value = if (settings.biometricsEnabled) "On" else "Off",
+                    onClick = {
+                        val on = !settings.biometricsEnabled
+                        settings = settings.copy(biometricsEnabled = on)
+                        scope.launch { LockedAppsStore.setBiometrics(context, on) }
                     }
-                    OutlinedButton(onClick = { showPicker = true }) { Text("Choose") }
-                }
-
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Face / fingerprint", style = MaterialTheme.typography.titleMedium,
-                            color = TalismanColors.TextPrimary)
-                        Text("BiometricPrompt Class 3", style = MaterialTheme.typography.bodySmall,
-                            color = TalismanColors.TextSecondary)
+                )
+                GlassRow(
+                    icon = Icons.Outlined.Shuffle,
+                    title = "Shuffle pad",
+                    value = if (settings.shufflePad) "On" else "Off",
+                    onClick = {
+                        val on = !settings.shufflePad
+                        settings = settings.copy(shufflePad = on)
+                        scope.launch { LockedAppsStore.setShufflePad(context, on) }
                     }
-                    Switch(
-                        checked = settings.biometricsEnabled,
-                        onCheckedChange = { on ->
-                            settings = settings.copy(biometricsEnabled = on)
-                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
-                                LockedAppsStore.setBiometrics(context, on)
-                            }
-                        }
-                    )
-                }
-
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Intruder selfie", style = MaterialTheme.typography.titleMedium,
-                            color = TalismanColors.TextPrimary)
-                        Text("Silent front-camera shot after failures",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TalismanColors.TextSecondary)
+                )
+                GlassRow(
+                    icon = Icons.Outlined.PhotoCamera,
+                    title = "Intruder snaps",
+                    value = if (settings.intruderSelfie) "On" else "Off",
+                    onClick = {
+                        val on = !settings.intruderSelfie
+                        settings = settings.copy(intruderSelfie = on)
+                        scope.launch { LockedAppsStore.setIntruderSelfie(context, on) }
                     }
-                    Switch(
-                        checked = settings.intruderSelfie,
-                        onCheckedChange = { on ->
-                            settings = settings.copy(intruderSelfie = on)
-                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
-                                LockedAppsStore.setIntruderSelfie(context, on)
-                            }
-                        }
-                    )
-                }
-
+                )
                 if (settings.intruderSelfie) {
-                    Column {
-                        Text("Capture after ${settings.intruderThreshold} failures",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TalismanColors.TextSecondary)
+                    Column(Modifier.padding(horizontal = 6.dp)) {
+                        Text(
+                            "Capture after ${settings.intruderThreshold} failures",
+                            color = TalismanColors.TextSecondary,
+                            fontSize = 13.sp
+                        )
                         Slider(
                             value = settings.intruderThreshold.toFloat(),
                             onValueChange = { f ->
                                 settings = settings.copy(intruderThreshold = f.toInt().coerceIn(1, 10))
                             },
                             onValueChangeFinished = {
-                                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                                scope.launch {
                                     LockedAppsStore.setIntruderThreshold(context, settings.intruderThreshold)
                                 }
                             },
                             valueRange = 1f..10f,
-                            steps = 8
+                            steps = 8,
+                            colors = SliderDefaults.colors(
+                                activeTrackColor = accent.primary,
+                                thumbColor = accent.primarySoft
+                            )
                         )
-                        OutlinedButton(onClick = { showGallery = true }) {
-                            Icon(Icons.Outlined.PhotoCamera, contentDescription = null)
-                            Text("  View captured intruders")
-                        }
+                        GlassRow(
+                            icon = Icons.Outlined.PhotoCamera,
+                            title = "View snaps",
+                            value = SecretStore.intruderRecords(context).size.toString(),
+                            onClick = onOpenGallery
+                        )
                     }
                 }
-
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Shuffle PIN pad", style = MaterialTheme.typography.titleMedium,
-                            color = TalismanColors.TextPrimary)
-                        Text("Randomizes key order each attempt",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TalismanColors.TextSecondary)
-                    }
-                    Switch(
-                        checked = settings.shufflePad,
-                        onCheckedChange = { on ->
-                            settings = settings.copy(shufflePad = on)
-                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
-                                LockedAppsStore.setShufflePad(context, on)
-                            }
-                        }
+                Column(Modifier.padding(horizontal = 6.dp)) {
+                    Text(
+                        "Re-lock delay ${settings.relockDelayMs / 1000}s",
+                        color = TalismanColors.TextSecondary,
+                        fontSize = 13.sp
                     )
-                }
-
-                Column {
-                    Text("Re-lock delay: ${settings.relockDelayMs / 1000}s",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TalismanColors.TextPrimary)
-                    Text("How long an unlocked app stays open",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TalismanColors.TextSecondary)
                     Slider(
                         value = settings.relockDelayMs.toFloat(),
                         onValueChange = { f ->
-                            settings = settings.copy(relockDelayMs = f.toLong())
+                            settings = settings.copy(relockDelayMs = (f.toLong() / 1000) * 1000)
                         },
                         onValueChangeFinished = {
-                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
-                                LockedAppsStore.setRelockDelay(context, settings.relockDelayMs)
-                            }
+                            scope.launch { LockedAppsStore.setRelockDelay(context, settings.relockDelayMs) }
                         },
-                        valueRange = 0f..60000f
+                        valueRange = 0f..60000f,
+                        colors = SliderDefaults.colors(
+                            activeTrackColor = accent.primary,
+                            thumbColor = accent.primarySoft
+                        )
                     )
                 }
             }
         }
+        Spacer(Modifier.height(14.dp))
 
-        Spacer(Modifier.height(16.dp))
-
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(
-                onClick = {
-                    engineOn = !engineOn
-                    if (engineOn) LockEngineService.start(context) else LockEngineService.stop(context)
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = TalismanColors.Arcane),
-                modifier = Modifier.weight(1f)
-            ) { Text(if (engineOn) "Disarm" else "Arm protection") }
-
-            OutlinedButton(onClick = onOpenDoctor, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Outlined.HealthAndSafety, contentDescription = null)
-                Text("  Keep-alive doctor")
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // Anchors: device admin + system-level permissions via wireless debugging
-        GlassPanel {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Anchors \u0026 system permissions", style = MaterialTheme.typography.titleMedium,
-                    color = TalismanColors.TextPrimary)
-
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Anti-uninstall (device admin)", style = MaterialTheme.typography.bodyLarge,
-                            color = TalismanColors.TextPrimary)
-                        Text(
-                            if (adminActive) "Active - Talisman can't be uninstalled silently"
-                            else "Off - anyone can uninstall Talisman",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (adminActive) TalismanColors.ArcaneSoft else TalismanColors.Danger
+        // ---- Appearance ----
+        SectionTitle("APPEARANCE")
+        Spacer(Modifier.height(6.dp))
+        GlassPanel(corner = 24.dp) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                GlassRow(
+                    icon = Icons.Outlined.Palette,
+                    title = "UI color",
+                    value = accent.label
+                )
+                Row(
+                    Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ThemeAccent.entries.forEach { a ->
+                        Box(
+                            Modifier
+                                .size(34.dp)
+                                .border(
+                                    width = 2.dp,
+                                    color = if (a.id == accent.id) TalismanColors.TextPrimary
+                                    else TalismanColors.GlassStroke,
+                                    shape = CircleShape
+                                )
+                                .padding(3.dp)
+                                .background(a.primary, CircleShape)
+                                .clickable {
+                                    scope.launch { LockedAppsStore.setAccent(context, a.id) }
+                                }
                         )
                     }
-                    if (!adminActive) {
-                        OutlinedButton(onClick = {
+                }
+                GlassRow(
+                    icon = Icons.Outlined.Edit,
+                    title = "Lock screen",
+                    value = when (lookStyle) { "clear" -> "Clear"; "ink" -> "Ink"; else -> "Frost" },
+                    onClick = onOpenEditor
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+
+        // ---- Anchors ----
+        SectionTitle("ANCHORS")
+        Spacer(Modifier.height(6.dp))
+        GlassPanel(corner = 24.dp) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                GlassRow(
+                    icon = Icons.Outlined.AdminPanelSettings,
+                    title = "Anti-uninstall",
+                    value = if (adminActive) "On" else "Off",
+                    valueTint = if (adminActive) TalismanColors.TextSecondary else TalismanColors.Danger,
+                    onClick = {
+                        if (!adminActive) {
                             try {
                                 context.startActivity(
-                                    android.content.Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
-                                        .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComp)
+                                    Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
                                         .putExtra(
-                                            DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                                            android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN,
+                                            adminComp
+                                        )
+                                        .putExtra(
+                                            android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION,
                                             "Keep Talisman installed while it guards your apps."
                                         )
                                 )
                             } catch (_: Exception) { }
-                        }) { Text("Enable") }
-                    }
-                }
-
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("System permissions (wireless debugging)", style = MaterialTheme.typography.bodyLarge,
-                            color = TalismanColors.TextPrimary)
-                        Text(
-                            when {
-                                shizukuOk -> "Granted via Shizuku - hardened survival"
-                                SystemPerms.shizukuAvailable() -> "Shizuku running - permission not granted"
-                                else -> "Start Shizuku via wireless debugging first"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (shizukuOk) TalismanColors.ArcaneSoft else TalismanColors.TextSecondary
-                        )
-                    }
-                    if (!shizukuOk) {
-                        OutlinedButton(onClick = { SystemPerms.requestPermission { shizukuOk = it } }) {
-                            Text("Connect")
                         }
                     }
-                }
-
-                if (SystemPerms.shizukuAvailable() && !shizukuOk) {
-                    Text(
-                        "Steps: Developer options > Wireless debugging > pair with Shizuku, then tap Connect, then Grant.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TalismanColors.TextSecondary
-                    )
-                    OutlinedButton(onClick = {
-                        SystemPerms.grantAll(
-                            context,
-                            onLine = { line -> shizukuLog = shizukuLog + line },
-                            onDone = { ok -> shizukuOk = ok }
+                )
+                GlassRow(
+                    icon = Icons.Outlined.HealthAndSafety,
+                    title = "Keep-alive",
+                    value = if (engineOn) "On" else "Off",
+                    onClick = onOpenDoctor
+                )
+                GlassRow(
+                    icon = Icons.Outlined.Code,
+                    title = "System permissions",
+                    value = if (sysOk) "Granted" else {
+                        if (SystemPerms.shizukuAvailable()) "Shizuku ready" else "Wireless debug"
+                    },
+                    valueTint = if (sysOk) TalismanColors.TextSecondary else accent.primarySoft,
+                    onClick = {
+                        if (!sysOk) SystemPerms.requestPermission { ok -> sysOk = ok }
+                    }
+                )
+                if (SystemPerms.shizukuAvailable() && !sysOk) {
+                    Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+                        Text(
+                            "Pair Shizuku in Developer options > Wireless debugging, then grant.",
+                            color = TalismanColors.TextSecondary,
+                            fontSize = 12.sp
                         )
-                    }) { Text("Grant system permissions") }
+                    }
+                    GlassRow(
+                        icon = Icons.Outlined.Code,
+                        title = "Grant system permissions",
+                        onClick = {
+                            SystemPerms.grantAll(
+                                context,
+                                onLine = { line -> shizukuLog = shizukuLog + line },
+                                onDone = { ok -> sysOk = ok }
+                            )
+                        }
+                    )
                 }
-
                 if (shizukuLog.isNotEmpty()) {
                     Text(
-                        shizukuLog.takeLast(4).joinToString("\n"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TalismanColors.TextSecondary
+                        shizukuLog.takeLast(3).joinToString("\n"),
+                        color = TalismanColors.TextSecondary,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(horizontal = 6.dp)
                     )
                 }
             }
         }
+        Spacer(Modifier.height(14.dp))
 
-        Spacer(Modifier.height(16.dp))
-
-        GlassPanel {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Your secret", style = MaterialTheme.typography.titleMedium,
-                    color = TalismanColors.TextPrimary)
-                Text(
-                    "Type: ${SecretStore.secretType(context)?.name ?: "none"}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TalismanColors.TextSecondary
+        // ---- Secret ----
+        SectionTitle("SECRET")
+        Spacer(Modifier.height(6.dp))
+        GlassPanel(corner = 24.dp) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                GlassRow(
+                    icon = Icons.Outlined.Shield,
+                    title = "Unlock method",
+                    value = SecretStore.secretType(context)?.name ?: "None"
                 )
-                OutlinedButton(onClick = onSecretChanged) { Text("Change secret (resets Talisman)") }
-                Text(
-                    "Changing the secret wipes the current one and re-runs setup. Failed attempts reset on success.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TalismanColors.TextSecondary
+                GlassRow(
+                    icon = Icons.Outlined.Edit,
+                    title = "Change secret",
+                    onClick = onSecretChanged
                 )
             }
         }
+        Spacer(Modifier.height(14.dp))
 
-        Spacer(Modifier.height(40.dp))
+        // ---- About ----
+        SectionTitle("ABOUT")
+        Spacer(Modifier.height(6.dp))
+        GlassPanel(corner = 24.dp) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                GlassRow(
+                    icon = Icons.Outlined.SystemUpdate,
+                    title = "App update",
+                    value = when (updateState) {
+                        "checking" -> "Checking"
+                        "latest" -> "Up to date"
+                        "available" -> "Update available"
+                        else -> "Open releases"
+                    },
+                    valueTint = if (updateState == "available") accent.primarySoft else TalismanColors.TextSecondary,
+                    onClick = { openUrl(context, "$REPO_URL/releases/latest") }
+                )
+                GlassRow(
+                    icon = Icons.Outlined.BugReport,
+                    title = "Crashes",
+                    value = crashCount.toString(),
+                    valueTint = if (crashCount > 0) accent.primarySoft else TalismanColors.TextSecondary,
+                    onClick = onOpenCrashes
+                )
+                GlassRow(
+                    icon = Icons.Outlined.Code,
+                    title = "GitHub",
+                    onClick = { openGithub(context) }
+                )
+                GlassRow(
+                    icon = Icons.Outlined.Language,
+                    title = "Website",
+                    onClick = {
+                        openUrl(context, WEBSITE_URL)
+                    }
+                )
+            }
+        }
+        Spacer(Modifier.height(28.dp))
     }
 }

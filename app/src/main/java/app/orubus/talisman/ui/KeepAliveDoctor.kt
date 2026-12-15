@@ -172,7 +172,7 @@ fun KeepAliveDoctor(onBack: () -> Unit) {
                                     State.ACTION -> "FIX ME"
                                 },
                                 color = when (check.state) {
-                                    State.OK -> TalismanColors.ArcaneSoft
+                                    State.OK -> LocalAccent.current.primarySoft
                                     State.WARN -> TalismanColors.TextSecondary
                                     State.ACTION -> TalismanColors.Danger
                                 },

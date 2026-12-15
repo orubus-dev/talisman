@@ -22,6 +22,9 @@ object LiveBlurProvider {
 
     @Volatile internal var watcher: AccessibilityWatcher? = null
 
+    /** Live blur radius; driven by the lock screen look editor. */
+    @Volatile var blurRadius: Int = 30
+
     private val _frame = MutableStateFlow<Bitmap?>(null)
     val frame: StateFlow<Bitmap?> = _frame
 
@@ -42,7 +45,7 @@ object LiveBlurProvider {
                     val shot = w.captureDisplay()
                     if (shot != null) {
                         val glass = app.orubus.talisman.ui.NativeBlur.glass(
-                            shot, radius = 30, refraction = 0.9f, maxDim = 360
+                            shot, radius = blurRadius, refraction = 0.9f, maxDim = 360
                         )
                         val old = latest
                         latest = glass

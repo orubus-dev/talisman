@@ -10,3 +10,4 @@
 local.properties
 app/src/main/jniLibs/
 signing/
+native/target/

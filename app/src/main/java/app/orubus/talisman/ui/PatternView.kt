@@ -28,13 +28,14 @@ fun PatternView(
     onPatternEntered: (String) -> Unit,
     onPatternChanged: (MutableList<Int>) -> Unit = {}
 ) {
+    val accent = LocalAccent.current
     var selected by remember { mutableStateOf(mutableListOf<Int>()) }
     var current by remember { mutableStateOf(Offset.Zero) }
     var dragging by remember { mutableStateOf(false) }
 
     Canvas(
         modifier = modifier
-            .size(260.dp)
+            .size(280.dp)
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 detectDragGestures(
@@ -79,7 +80,7 @@ fun PatternView(
             if (dragging) path.lineTo(current.x, current.y)
             drawPath(
                 path,
-                color = TalismanColors.ArcaneSoft.copy(alpha = 0.9f),
+                color = accent.primarySoft.copy(alpha = 0.9f),
                 style = Stroke(width = cell * 0.07f, cap = StrokeCap.Round)
             )
         }
@@ -87,8 +88,8 @@ fun PatternView(
         dotCenters.forEachIndexed { i, c ->
             val active = i in selected
             if (active) {
-                drawCircle(TalismanColors.Arcane.copy(alpha = 0.35f), radius = r * 2.2f, center = c)
-                drawCircle(TalismanColors.ArcaneSoft, radius = r, center = c)
+                drawCircle(accent.primary.copy(alpha = 0.35f), radius = r * 2.2f, center = c)
+                drawCircle(accent.primarySoft, radius = r, center = c)
             } else {
                 drawCircle(Color.White.copy(alpha = 0.35f), radius = r, center = c, style = Stroke(width = 3f))
             }
