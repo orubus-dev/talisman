@@ -20,7 +20,7 @@ object BiometricGate {
     fun prompt(
         activity: FragmentActivity,
         onSuccess: () -> Unit,
-        onError: (code: Int, message: CharSequence) -> Unit
+        onError: (code: Int, message: CharSequence) -> Unit = { _, _ -> }
     ) {
         val prompt = BiometricPrompt(
             activity,

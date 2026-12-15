@@ -13,10 +13,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import app.orubus.talisman.auth.BiometricGate
+import app.orubus.talisman.data.LockSettings
 import app.orubus.talisman.data.LockedAppsStore
+import app.orubus.talisman.ui.GlassBackdrop
 import app.orubus.talisman.ui.GlassTheme
 import app.orubus.talisman.ui.LockScreen
 import kotlinx.coroutines.flow.first
@@ -50,7 +55,7 @@ class LockActivity : FragmentActivity() {
 
         setContent {
             GlassTheme {
-                var settings by remember { mutableStateOf(LockedAppsStore.LockSettings()) }
+                var settings by remember { mutableStateOf(LockSettings()) }
                 var liveFrame by remember { mutableStateOf<Bitmap?>(null) }
 
                 LaunchedEffect(Unit) {
@@ -64,13 +69,13 @@ class LockActivity : FragmentActivity() {
                     val bmp = liveFrame
                     if (bmp != null) {
                         Image(
-                            bitmap = androidx.compose.ui.graphics.asImageBitmap(bmp),
+                            bitmap = bmp.asImageBitmap(),
                             contentDescription = null,
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        app.orubus.talisman.ui.GlassBackdrop()
+                        GlassBackdrop()
                     }
 
                     LockScreen(

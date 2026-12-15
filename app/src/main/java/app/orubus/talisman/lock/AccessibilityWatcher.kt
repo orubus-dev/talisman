@@ -1,10 +1,9 @@
 package app.orubus.talisman.lock
 
 import android.accessibilityservice.AccessibilityService
-import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.ColorSpace
-import android.graphics.HardwareBuffer
+import android.hardware.HardwareBuffer
 import android.os.Build
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent

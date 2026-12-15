@@ -2,9 +2,11 @@ package app.orubus.talisman.system
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.os.IBinder
 import app.orubus.talisman.shell.IShellService
 import rikka.shizuku.Shizuku
-import rikka.shizuku.ShizukuProvider
 
 /**
  * System-level permissions bridge. Path: user starts Shizuku via wireless
@@ -22,16 +24,14 @@ object SystemPerms {
     }
 
     fun hasPermission(): Boolean = try {
-        Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
+        Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     } catch (_: Throwable) {
         false
     }
 
     fun requestPermission(onResult: (Boolean) -> Unit) {
         try {
-            if (Shizuku.isPreR() && Shizuku.checkSelfPermission() ==
-                android.content.pm.PackageManager.PERMISSION_GRANTED
-            ) {
+            if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
                 onResult(true); return
             }
             if (Shizuku.shouldShowRequestPermissionRationale()) {
@@ -55,17 +55,13 @@ object SystemPerms {
         )
 
         val args = Shizuku.UserServiceArgs(ComponentName(context, SERVICE_CLASS))
-            .daemonize(false)
             .version(1)
 
         try {
-            Shizuku.bindUserService(args, object : Shizuku.OnUserServiceConnection {
+            Shizuku.bindUserService(args, object : ServiceConnection {
                 private var service: IShellService? = null
 
-                override fun onServiceConnected(
-                    componentName: ComponentName?,
-                    binder: android.os.IBinder?
-                ) {
+                override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
                     service = IShellService.Stub.asInterface(binder)
                     Thread {
                         var ok = true
@@ -83,7 +79,7 @@ object SystemPerms {
                     }.start()
                 }
 
-                override fun onServiceDisconnected(componentName: ComponentName?) {
+                override fun onServiceDisconnected(name: ComponentName?) {
                     service = null
                 }
             })

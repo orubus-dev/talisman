@@ -25,6 +25,7 @@ object LiveBlurProvider {
     private val _frame = MutableStateFlow<Bitmap?>(null)
     val frame: StateFlow<Bitmap?> = _frame
 
+    private var latest: Bitmap? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
 
@@ -43,7 +44,9 @@ object LiveBlurProvider {
                         val glass = app.orubus.talisman.ui.NativeBlur.glass(
                             shot, radius = 30, refraction = 0.9f, maxDim = 360
                         )
-                        val old = _frame.getAndSet(glass)
+                        val old = latest
+                        latest = glass
+                        _frame.value = glass
                         old?.recycle()
                     }
                 } catch (_: Exception) { }
@@ -55,7 +58,8 @@ object LiveBlurProvider {
     fun stopStreaming() {
         job?.cancel()
         job = null
-        val old = _frame.getAndSet(null)
-        old?.recycle()
+        _frame.value = null
+        latest?.recycle()
+        latest = null
     }
 }
