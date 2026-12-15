@@ -73,7 +73,7 @@ import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
 private const val REPO_URL = "https://github.com/orubus-dev/talisman"
-private const val WEBSITE_URL = "https://talisman.pages.dev"
+private const val WEBSITE_URL = "https://talismanapp.pages.dev"
 private const val WEBSITE_FALLBACK_URL = "https://talismanapp.pages.dev"
 
 private fun openUrl(context: Context, url: String) {

@@ -45,6 +45,10 @@ CI path: push to `main` -> Actions builds `talisman-debug` + `talisman-release` 
 
 Grant these when prompted: usage access, battery exemption, (optional) accessibility, camera (for intruder selfies). For system-level hardening: install Shizuku, start it via wireless debugging, tap *Connect* + *Grant* in settings.
 
+## Website
+
+Landing page: **https://talismanapp.pages.dev** (static, Cloudflare Pages - source in `site/`, deployed with wrangler direct upload; `talisman.pages.dev` is taken, hence the `talismanapp` subdomain).
+
 ## Honest limitations
 
 - **No app lock is unkillable.** Android/OEMs will always have final say; Talisman's pitch is *self-healing* + telling the user exactly which switch to flip, not magic immortality.
@@ -53,6 +57,6 @@ Grant these when prompted: usage access, battery exemption, (optional) accessibi
 
 ## Status
 
-v0.3.0 - **Liquid Glass UI overhaul**: Material 3 red + yellow (switchable Crimson / Jade / Azure / Ink accents in Settings), liquid-glass bottom nav bar, glass search bar with settings gear, one-line glass cards with zero fluff, lock screen shows the guarded app's icon + unlock type, in-app glass PIN / QWERTY keyboards (no system IME), long-press the lock screen to edit its look (Frost / Clear / Ink, app-icon toggle, live-blur strength), Settings with app-update check, crash log viewer, GitHub + website (talisman.pages.dev) links, and a fully async app catalog that fixes the "not responding" hang when adding apps. Roadmap: fake-crash disguise, per-app custom secrets, dial-code stealth launch, delay-lock on instant re-entry, Room-backed intruder history.
+v0.3.0 - **Liquid Glass UI overhaul**: Material 3 red + yellow (switchable Crimson / Jade / Azure / Ink accents in Settings), liquid-glass bottom nav bar, glass search bar with settings gear, one-line glass cards with zero fluff, lock screen shows the guarded app's icon + unlock type, in-app glass PIN / QWERTY keyboards (no system IME), long-press the lock screen to edit its look (Frost / Clear / Ink, app-icon toggle, live-blur strength), Settings with app-update check, crash log viewer, GitHub + website (talismanapp.pages.dev) links, and a fully async app catalog that fixes the "not responding" hang when adding apps. Roadmap: fake-crash disguise, per-app custom secrets, dial-code stealth launch, delay-lock on instant re-entry, Room-backed intruder history.
 
 *Built as a personal/educational project. Use it to protect your own devices.*
