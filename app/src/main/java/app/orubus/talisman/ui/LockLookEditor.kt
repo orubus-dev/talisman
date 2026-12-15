@@ -48,6 +48,7 @@ fun LockLookEditor(
 ) {
     val accent = LocalAccent.current
 
+    @Composable
     fun styleChip(id: String, label: String) {
         GlassKey(
             modifier = Modifier.width(104.dp).height(44.dp),
