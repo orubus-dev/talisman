@@ -2,7 +2,6 @@ package app.orubus.talisman.ui
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.Drawable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
@@ -36,23 +35,26 @@ object AppCatalog {
             val entries: List<AppEntry> = try {
                 pm.queryIntentActivities(intent, 0)
                     .asSequence()
-                    .filter { it.activityInfo.packageName != context.packageName }
-                    .distinctBy { it.activityInfo.packageName }
                     .mapNotNull { ari ->
-                        runCatching {
-                            val label: String = ari.loadLabel(pm).toString()
-                            val icon: Drawable = ari.loadIcon(pm)
-                            val bmp = runCatching { icon.toBitmap(48, 48).asImageBitmap() }
-                                .getOrNull()
-                            AppEntry(ari.activityInfo.packageName, label, bmp)
-                        }.getOrNull()
+                        val pkg = ari.activityInfo?.packageName ?: return@mapNotNull null
+                        if (pkg == context.packageName) return@mapNotNull null
+                        pkg to ari
+                    }
+                    .distinctBy { it.first }
+                    .map { (pkg, ari) ->
+                        // A malformed icon or label must not remove the package from search.
+                        val label = runCatching { ari.loadLabel(pm)?.toString() }
+                            .getOrNull()?.takeIf { it.isNotBlank() } ?: pkg
+                        val bmp = runCatching { ari.loadIcon(pm).toBitmap(48, 48).asImageBitmap() }
+                            .getOrNull()
+                        AppEntry(pkg, label, bmp)
                     }
                     .sortedBy { it.label.lowercase() }
                     .toList()
             } catch (_: Exception) {
-                emptyList()
+                return@withContext cache
             }
-            if (entries.isNotEmpty()) cache = entries
+            cache = entries
             entries
         }
     }

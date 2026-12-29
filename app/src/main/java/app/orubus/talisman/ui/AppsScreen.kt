@@ -53,7 +53,8 @@ fun AppsScreen(
 
     LaunchedEffect(Unit) {
         apps = LockedAppsStore.lockedAppsFlow(context).first()
-        catalog = AppCatalog.load(context)
+        catalog = AppCatalog.cached.takeIf { it.isNotEmpty() }
+        catalog = AppCatalog.load(context, force = true)
     }
 
     Column(
@@ -90,14 +91,26 @@ fun AppsScreen(
                 }
             }
             else -> {
-                val filtered = if (query.isBlank()) list else list.filter {
-                    it.label.contains(query, ignoreCase = true) ||
-                            it.pkg.contains(query, ignoreCase = true)
+                val filtered = remember(list, query) {
+                    val term = query.trim()
+                    if (term.isEmpty()) list else list.filter {
+                        it.label.contains(term, ignoreCase = true) ||
+                            it.pkg.contains(term, ignoreCase = true)
+                    }
                 }
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
+                    if (filtered.isEmpty()) {
+                        item {
+                            Text(
+                                if (query.isBlank()) "No apps available" else "No matching apps",
+                                color = TalismanColors.TextSecondary,
+                                fontSize = 14.sp
+                            )
+                        }
+                    }
                     items(filtered, key = { it.pkg }) { entry ->
                         GlassPanel(corner = 20.dp) {
                             AppListRow(
